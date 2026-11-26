@@ -20,6 +20,7 @@ message CreateNotificationChannelRequest {
 
 message CreateNotificationChannelResponse {
   NotificationChannel notification_channel = 1;
+  NotificationChannelDetails notification_channel_details = 2;
 }
 
 message UpdateNotificationChannelRequest {
@@ -29,12 +30,14 @@ message UpdateNotificationChannelRequest {
 
 message UpdateNotificationChannelResponse {
   NotificationChannel notification_channel = 1;
+  NotificationChannelDetails notification_channel_details = 2;
 }
 
 message GetAllNotificationChannelsRequest {}
 
 message GetAllNotificationChannelsResponse {
   repeated NotificationChannel notification_channels = 1;
+  repeated NotificationChannelDetails notification_channel_details = 2;
 }
 
 message DeleteNotificationChannelRequest {
@@ -49,4 +52,5 @@ message GetNotificationChannelRequest {
 
 message GetNotificationChannelResponse {
   NotificationChannel notification_channel = 1;
+  NotificationChannelDetails notification_channel_details = 2;
 }
