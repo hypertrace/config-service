@@ -2,11 +2,30 @@ syntax = "proto3";
 
 package org.hypertrace.notification.config.service.v1;
 
+import "google/protobuf/timestamp.proto";
+
 option java_multiple_files = true;
 
+// NOTE: this message is the unit that gets persisted as the stored config value.
+// Server-derived metadata (such as audit timestamps) must NOT be added here,
+// otherwise it would be written into the stored config document and go stale.
+// Use NotificationChannelDetails / NotificationChannelMetadata instead.
 message NotificationChannel {
   string id = 1;
   NotificationChannelMutableData notification_channel_mutable_data = 2;
+}
+
+// A notification channel together with the server-derived metadata held by the
+// generic config store. Returned on read/write responses; never persisted.
+message NotificationChannelDetails {
+  NotificationChannel notification_channel = 1;
+  NotificationChannelMetadata metadata = 2;
+}
+
+message NotificationChannelMetadata {
+  // Unset if the underlying stored config predates timestamp tracking.
+  google.protobuf.Timestamp creation_timestamp = 1;
+  google.protobuf.Timestamp last_updated_timestamp = 2;
 }
 
 message NotificationChannelMutableData {

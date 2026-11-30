@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
-import org.hypertrace.config.objectstore.ConfigObject;
 import org.hypertrace.config.service.change.event.api.ConfigChangeEventGenerator;
 import org.hypertrace.core.grpcutils.context.RequestContext;
 import org.hypertrace.notification.config.service.v1.CreateNotificationChannelRequest;
@@ -21,6 +20,7 @@ import org.hypertrace.notification.config.service.v1.GetNotificationChannelReque
 import org.hypertrace.notification.config.service.v1.GetNotificationChannelResponse;
 import org.hypertrace.notification.config.service.v1.NotificationChannel;
 import org.hypertrace.notification.config.service.v1.NotificationChannelConfigServiceGrpc;
+import org.hypertrace.notification.config.service.v1.NotificationChannelDetails;
 import org.hypertrace.notification.config.service.v1.UpdateNotificationChannelRequest;
 import org.hypertrace.notification.config.service.v1.UpdateNotificationChannelResponse;
 
@@ -59,10 +59,13 @@ public class NotificationChannelConfigServiceImpl
           NotificationChannel.newBuilder()
               .setId(UUID.randomUUID().toString())
               .setNotificationChannelMutableData(request.getNotificationChannelMutableData());
+      NotificationChannelDetails details =
+          NotificationChannelStore.buildChannelDetails(
+              notificationChannelStore.upsertObject(requestContext, builder.build()));
       responseObserver.onNext(
           CreateNotificationChannelResponse.newBuilder()
-              .setNotificationChannel(
-                  notificationChannelStore.upsertObject(requestContext, builder.build()).getData())
+              .setNotificationChannel(details.getNotificationChannel())
+              .setNotificationChannelDetails(details)
               .build());
       responseObserver.onCompleted();
     } catch (Exception e) {
@@ -81,18 +84,19 @@ public class NotificationChannelConfigServiceImpl
           notificationChannelStore.getAllConfigData(requestContext);
       validator.validateUpdateNotificationChannelRequest(
           requestContext, request, notificationChannelConfig, existingNotificationChannels);
+      NotificationChannelDetails details =
+          NotificationChannelStore.buildChannelDetails(
+              notificationChannelStore.upsertObject(
+                  requestContext,
+                  NotificationChannel.newBuilder()
+                      .setId(request.getId())
+                      .setNotificationChannelMutableData(
+                          request.getNotificationChannelMutableData())
+                      .build()));
       responseObserver.onNext(
           UpdateNotificationChannelResponse.newBuilder()
-              .setNotificationChannel(
-                  notificationChannelStore
-                      .upsertObject(
-                          requestContext,
-                          NotificationChannel.newBuilder()
-                              .setId(request.getId())
-                              .setNotificationChannelMutableData(
-                                  request.getNotificationChannelMutableData())
-                              .build())
-                      .getData())
+              .setNotificationChannel(details.getNotificationChannel())
+              .setNotificationChannelDetails(details)
               .build());
       responseObserver.onCompleted();
     } catch (Exception e) {
@@ -108,13 +112,17 @@ public class NotificationChannelConfigServiceImpl
     try {
       RequestContext requestContext = RequestContext.CURRENT.get();
       validator.validateGetAllNotificationChannelsRequest(requestContext, request);
+      List<NotificationChannelDetails> notificationChannelDetails =
+          notificationChannelStore.getAllChannelDetails(requestContext);
+      // The flat channel list is retained for clients that predate the details field.
       List<NotificationChannel> notificationChannels =
-          notificationChannelStore.getAllObjects(requestContext).stream()
-              .map(ConfigObject::getData)
+          notificationChannelDetails.stream()
+              .map(NotificationChannelDetails::getNotificationChannel)
               .collect(Collectors.toUnmodifiableList());
       GetAllNotificationChannelsResponse getAllNotificationChannelsResponse =
           GetAllNotificationChannelsResponse.newBuilder()
               .addAllNotificationChannels(notificationChannels)
+              .addAllNotificationChannelDetails(notificationChannelDetails)
               .build();
       responseObserver.onNext(getAllNotificationChannelsResponse);
       responseObserver.onCompleted();
@@ -149,13 +157,14 @@ public class NotificationChannelConfigServiceImpl
     try {
       RequestContext requestContext = RequestContext.CURRENT.get();
       validator.validateGetNotificationChannelRequest(requestContext, request);
-      NotificationChannel notificationChannel =
+      NotificationChannelDetails details =
           notificationChannelStore
-              .getData(requestContext, request.getNotificationChannelId())
+              .getChannelDetails(requestContext, request.getNotificationChannelId())
               .orElseThrow(Status.NOT_FOUND::asRuntimeException);
       responseObserver.onNext(
           GetNotificationChannelResponse.newBuilder()
-              .setNotificationChannel(notificationChannel)
+              .setNotificationChannel(details.getNotificationChannel())
+              .setNotificationChannelDetails(details)
               .build());
       responseObserver.onCompleted();
     } catch (Exception e) {
